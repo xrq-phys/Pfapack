@@ -163,7 +163,8 @@
 *     .. Local Scalars ..
       LOGICAL            UPPER, NORMAL
       INTEGER            K, KK, KP, STEP
-      DOUBLE PRECISION   COLMAX
+      DOUBLE PRECISION   COLMAX, RR, RI
+      DOUBLE COMPLEX     RECIP
 *     ..
 *     .. External Functions ..
       LOGICAL            LSAME
@@ -171,7 +172,7 @@
       EXTERNAL           LSAME, IZAMAX
 *     ..
 *     .. External Subroutines ..
-      EXTERNAL           ZSCAL, ZSWAP, ZSKR2, XERBLA
+      EXTERNAL           DLADIV, ZSCAL, ZSWAP, ZSKR2, XERBLA
 *     ..
 *     .. Intrinsic Functions ..
       INTRINSIC          ABS, MAX, SQRT
@@ -247,11 +248,15 @@
 *     Update the leading submatrix A(1:K-2, 1:K-2) in a rank 2 update
 *     (The column/row K-1 is not affected by the update)
                IF( COLMAX .NE. ZERO ) THEN
-                  CALL ZSKR2( UPLO, K-2, ONE/A( K-1,K ), A( 1, K ), 1,
+*     Form the reciprocal without squaring a tiny or huge pivot.
+                  CALL DLADIV( 1.0D0, 0.0D0, DBLE(A(K-1,K)),
+     $                         DIMAG(A(K-1,K)), RR, RI )
+                  RECIP = DCMPLX( RR, RI )
+                  CALL ZSKR2( UPLO, K-2, RECIP, A( 1, K ), 1,
      $                 A( 1, K-1 ), 1, A( 1, 1 ), LDA )
 
 *     Store L(k+1) in A(k)
-                  CALL ZSCAL(K-2, ONE/A( K-1, K ), A(1, K), 1)
+                  CALL ZSCAL(K-2, RECIP, A(1, K), 1)
                END IF
 *     Store Pivot
                IPIV( K-1 ) = KP
@@ -302,12 +307,15 @@
 *     Update the trailing submatrix A(K+2:N, K+2:N) in a rank 2 update
 *     (The column/row K+1 is not affected by the update)
                IF( COLMAX .NE. ZERO .AND. K+2 .LE. N) THEN
-                  CALL ZSKR2( UPLO, N-K-1, ONE/A( K+1,K ),
+                  CALL DLADIV( 1.0D0, 0.0D0, DBLE(A(K+1,K)),
+     $                         DIMAG(A(K+1,K)), RR, RI )
+                  RECIP = DCMPLX( RR, RI )
+                  CALL ZSKR2( UPLO, N-K-1, RECIP,
      $                 A( K+2, K ), 1, A( K+2, K+1 ), 1,
      $                 A( K+2, K+2 ), LDA )
 
 *     Store L(k+1) in A(k)
-                  CALL ZSCAL(N-K-1, ONE/A( K+1, K ), A(K+2, K), 1)
+                  CALL ZSCAL(N-K-1, RECIP, A(K+2, K), 1)
                END IF
 
 *     Store Pivot
